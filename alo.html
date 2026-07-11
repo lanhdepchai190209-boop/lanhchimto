@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cinematic Heart Animation</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #030308;
+            position: relative;
+        }
+
+        /* 1. LỚP VIDEO NỀN (Khóa chặt toàn màn hình phía dưới) */
+        .background-video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover; /* Giúp video tự co giãn khít màn hình không bị méo */
+            z-index: 1;
+            pointer-events: none; /* Tránh video chặn chuột */
+            opacity: 0.7; /* Làm mờ nhẹ video nền để nổi bật trái tim */
+        }
+
+        /* 2. LỚP CANVAS HIỆU ỨNG TRÁI TIM (Nằm đè lên trên video) */
+        #loveCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2; /* Số lớn hơn sẽ nằm đè lên trên video */
+            background: transparent; /* Bắt buộc phải trong suốt để thấy video nền */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- THAY LINK VIDEO CỦA BẠN VÀO ĐÂY (Hoặc dùng link mặc định này để test trước) -->
+    <video class="background-video" autoplay loop muted playsinline>
+        <source src="https://mixkit.co" type="video/mp4">
+    </video>
+
+    <!-- Canvas vẽ hiệu ứng tinh tú trái tim -->
+    <canvas id="loveCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('loveCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let width, height, cx, cy;
+    let heartParticles = [];
+    let butterflies = [];
+    let time = 0;
+
+    const heartSizeFactor = 14; 
+    const totalHeartPoints = 200; 
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+        cx = width / 2;
+        cy = height / 2 - 20; 
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function getHeartPoint(t) {
+        return {
+            x: 16 * Math.pow(Math.sin(t), 3),
+            y: -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t))
+        };
+    }
+
+    function initHeart() {
+        heartParticles = [];
+        for (let i = 0; i < totalHeartPoints; i++) {
+            let t = (i / totalHeartPoints) * Math.PI * 2;
+            let targetPos = getHeartPoint(t);
+            heartParticles.push({
+                x: cx + targetPos.x * heartSizeFactor,
+                y: cy + targetPos.y * heartSizeFactor,
+                origTargetX: targetPos.x,
+                origTargetY: targetPos.y,
+                size: Math.random() * 1.5 + 1.2,
+                alpha: 0.9,
+                // Màu xanh Neon ánh cực quang (Aurora Cyan) phát sáng cực mạnh
+                glowColor: `hsla(${190 + Math.random() * 25}, 100%, 75%, `
+            });
+        }
+    }
+
+    class Butterfly {
+        constructor() { this.reset(); this.y = Math.random() * height; }
+        reset() {
+            this.x = Math.random() * width;
+            this.y = height + 30; 
+            this.size = Math.random() * 6 + 4;
+            this.speedX = Math.sin(Math.random() * Math.PI) * 1.5;
+            this.speedY = -(Math.random() * 2 + 1.5); 
+            this.wingSpeed = Math.random() * 0.3 + 0.2;
+            this.wingTime = Math.random() * 100;
+        }
+        update() {
+            this.x += this.speedX + Math.sin(time * 3 + this.y * 0.01) * 0.8; 
+            this.y += this.speedY;
+            this.wingTime += this.wingSpeed;
+            if (this.y < -50 || this.x < -50 || this.x > width + 50) this.reset();
+        }
+        draw() {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.shadowBlur = 20; // Tăng hiệu ứng lóa sáng (Glow) điện ảnh cho bướm
+            ctx.shadowColor = '#00f0ff';
+            ctx.fillStyle = 'rgba(180, 245, 255, 0.9)';
+            let wingStretch = Math.abs(Math.sin(this.wingTime)) * this.size;
+            ctx.beginPath();
+            ctx.arc(wingStretch * 0.6, -this.size * 0.3, this.size * 0.7, 0, Math.PI * 2);
+            ctx.arc(-wingStretch * 0.6, -this.size * 0.3, this.size * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowBlur = 0;
+            ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+        }
+    }
+
+    for (let i = 0; i < 10; i++) butterflies.push(new Butterfly());
+    initHeart();
+
+    function animate() {
+        // Xóa màn hình Canvas nhưng giữ lại một chút vệt trong suốt để tạo bóng mờ chuyển động
+        ctx.clearRect(0, 0, width, height);
+
+        ctx.globalCompositeOperation = 'screen';
+        time += 0.03; 
+
+        let currentHeartSize = heartSizeFactor + Math.sin(time * 4) * 0.5;
+
+        heartParticles.forEach(p => {
+            p.x = cx + p.origTargetX * currentHeartSize;
+            p.y = cy + p.origTargetY * currentHeartSize;
+
+            ctx.fillStyle = p.glowColor + p.alpha + ')';
+            ctx.shadowBlur = 12; // Hiệu ứng lóa sáng cho viền trái tim
+            ctx.shadowColor = ctx.fillStyle;
+            
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        butterflies.forEach(b => { b.update(); b.draw(); });
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.shadowBlur = 0;
+
+        requestAnimationFrame(animate);
+    }
+    animate();
+</script>
+
+</body>
+</html>
+
